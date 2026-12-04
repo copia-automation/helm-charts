@@ -132,15 +132,18 @@ data:
 
     SALT=$(head -c 10 /dev/urandom | base64 | tr -d '/+=' | head -c 10)
     HASH=$(printf '%s' "$ADMIN_PASSWORD" | argon2 "$SALT" -id -t 2 -m 16 -p 8 -l 50 | awk '/Hash:/ {print $2}')
-    AVATAR=$(head -c 32 /dev/urandom | base64 | tr -d '/+=' | head -c 64)
 
     psql \
       -v ON_ERROR_STOP=1 \
       -v admin_username="$ADMIN_USERNAME" \
       -v admin_email="$ADMIN_EMAIL" \
       -v hash="$HASH" \
-      -v salt="$SALT" \
-      -v avatar="$AVATAR" <<'SQL'
+      -v salt="$SALT" <<'SQL'
+    SELECT EXISTS (
+      SELECT 1 FROM pg_attribute
+       WHERE attrelid = '"user"'::regclass AND attname = 'avatar_email' AND NOT attisdropped
+    ) AS has_avatar_email \gset
+    \if :has_avatar_email
     INSERT INTO "user" (
       lower_name, name, full_name, email, passwd, passwd_hash_algo,
       type, salt, is_admin, is_active, must_change_password,
@@ -151,8 +154,22 @@ data:
       :'admin_email', :'hash', 'argon2',
       0, :'salt', true, true, true,
       extract(epoch from now())::bigint, extract(epoch from now())::bigint, 0,
-      'enabled', :'avatar', :'admin_email'
+      'enabled', '', :'admin_email'
     );
+    \else
+    INSERT INTO "user" (
+      lower_name, name, full_name, email, passwd, passwd_hash_algo,
+      type, salt, is_admin, is_active, must_change_password,
+      created_unix, updated_unix, last_login_unix,
+      email_notifications_preference, avatar
+    ) VALUES (
+      lower(:'admin_username'), :'admin_username', :'admin_username',
+      :'admin_email', :'hash', 'argon2',
+      0, :'salt', true, true, true,
+      extract(epoch from now())::bigint, extract(epoch from now())::bigint, 0,
+      'enabled', ''
+    );
+    \endif
     SQL
 
     echo "admin user $ADMIN_USERNAME created"

@@ -68,6 +68,19 @@ tests:
           path: data["bootstrap.sh"]
           pattern: "kubectl"
 
+  - it: sets avatar_email only when the column exists
+    set:
+      adminUser.create: true
+      adminUser.password: "Test-admin-password1"
+      copia.config.database.PASSWD: password
+    documentSelector:
+      path: kind
+      value: ConfigMap
+    asserts:
+      - matchRegex:
+          path: data["bootstrap.sh"]
+          pattern: '(?s)pg_attribute.*attname = ''avatar_email''.*AS has_avatar_email \\gset\s+\\if :has_avatar_email\s+INSERT INTO "user" \(.*avatar, avatar_email\s+\) VALUES.*\\else\s+INSERT INTO "user" \(.*email_notifications_preference, avatar\s+\) VALUES.*\\endif'
+
   - it: generates a password and stores it in a Secret
     set:
       adminUser.create: true
