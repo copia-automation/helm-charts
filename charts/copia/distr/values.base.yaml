@@ -25,7 +25,6 @@ copia:
       APP_DATA_PATH: /data
       DISABLE_SSH: true
       LFS_START_SERVER: true
-      OFFLINE_MODE: false
     repository:
       ROOT: /data/repos
       FORCE_PRIVATE: true
