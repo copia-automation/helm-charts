@@ -307,9 +307,10 @@ conversion_manager_service:
     ENABLE_HTTPS: false
   secret:
     DB_PASSWORD: password
-    ADMIN_KEY: testAdminKey
-    COPIA_USER_KEY: testCopiaUserKey
-    COPIA_TEAM_KEY: testCopiaTeamKey
+    # Leave a key empty to skip seeding that account. Set a unique value to use it.
+    ADMIN_KEY: ""
+    COPIA_USER_KEY: ""
+    COPIA_TEAM_KEY: ""
 
 # Database: pick one path.
 #
