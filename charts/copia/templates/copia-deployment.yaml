@@ -210,10 +210,7 @@ spec:
           lifecycle:
             preStop:
               exec:
-                command: [
-                  "sh", "-c",
-                  "sleep 10 && /usr/local/bin/gitea manager shutdown",
-                ]
+                command: ["sleep", "10"]
           {{- if .Values.copia.livenessProbe.enabled }}
           livenessProbe:
             tcpSocket:
