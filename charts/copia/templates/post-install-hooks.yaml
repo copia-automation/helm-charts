@@ -19,7 +19,7 @@
 {{- fail "adminUser.generatePassword requires adminUser.passwordSecret.enabled" }}
 {{- end }}
 {{- $rdsOn := eq "true" (include "copia.rds.enabled" .) }}
-{{- $cloudsqlOn := eq "true" (include "copia.cloudsql.enabled" .) }}
+{{- $windsorDbOn := eq "true" (include "copia.windsorDb.enabled" .) }}
 {{- $hookPolicy := "before-hook-creation,hook-succeeded,hook-failed" }}
 {{- $secretName := include "copia.admin.passwordSecretName" . }}
 ---
@@ -41,7 +41,7 @@ data:
     apk add --no-cache ca-certificates kubectl >/dev/null
     {{- end }}
 
-    {{- if or $rdsOn $cloudsqlOn }}
+    {{- if or $rdsOn $windsorDbOn }}
     CONN=/etc/db-connection
     APP=/etc/app-credentials
     read_file() {
@@ -68,7 +68,7 @@ data:
     export PGSSLMODE={{ $sslMode | quote }}
     {{- end }}
 
-    {{- if or $rdsOn $cloudsqlOn }}
+    {{- if or $rdsOn $windsorDbOn }}
     max_attempts=450
     {{- else }}
     max_attempts=180
@@ -237,7 +237,7 @@ spec:
   # RDS/Cloud SQL path: kubelet blocks on Secret mounts until the instance +
   # app-role are ready (5-15m+), then readiness + schema waits.
   # Other paths stay at 20m.
-  activeDeadlineSeconds: {{ if or $rdsOn $cloudsqlOn }}3600{{ else }}1200{{ end }}
+  activeDeadlineSeconds: {{ if or $rdsOn $windsorDbOn }}3600{{ else }}1200{{ end }}
   ttlSecondsAfterFinished: 600
   template:
     spec:
@@ -250,7 +250,7 @@ spec:
           image: postgres:15-alpine
           command: ["/bin/sh", "/scripts/bootstrap.sh"]
           env:
-            {{- if not (or $rdsOn $cloudsqlOn) }}
+            {{- if not (or $rdsOn $windsorDbOn) }}
             - name: PGHOST
               value: {{ include "copia.database.host" . | quote }}
             - name: PGPORT
@@ -283,7 +283,7 @@ spec:
           volumeMounts:
             - name: script
               mountPath: /scripts
-            {{- if or $rdsOn $cloudsqlOn }}
+            {{- if or $rdsOn $windsorDbOn }}
             - name: db-connection
               mountPath: /etc/db-connection
               readOnly: true
@@ -303,12 +303,12 @@ spec:
         - name: app-credentials
           secret:
             secretName: {{ include "copia.rds.appCredentialsSecretName" . }}
-        {{- else if $cloudsqlOn }}
+        {{- else if $windsorDbOn }}
         - name: db-connection
           secret:
-            secretName: {{ include "copia.cloudsql.connectionSecretName" . }}
+            secretName: {{ include "copia.windsorDb.connectionSecretName" . }}
         - name: app-credentials
           secret:
-            secretName: {{ include "copia.cloudsql.appCredentialsSecretName" . }}
+            secretName: {{ include "copia.windsorDb.appCredentialsSecretName" . }}
         {{- end }}
 {{- end }}

@@ -316,8 +316,8 @@ conversion_manager_service:
 #
 # 1) Existing Postgres (default), including RDS/Cloud SQL/Azure you created
 #    yourself (Terraform, console, etc.): set copia.config.database.HOST and
-#    conversion-manager DB_HOST. Do not set cloudnativePG.enabled, rds.*, or
-#    cloudsql.*.
+#    conversion-manager DB_HOST. Do not set cloudnativePG.enabled, rds.*,
+#    cloudsql.*, or azuredb.*.
 #
 # 2) Chart-managed CloudNativePG: cloudnativePG.enabled=true. Omit HOST/DB_HOST.
 #
@@ -328,6 +328,11 @@ conversion_manager_service:
 # 4) Chart-managed GCP Cloud SQL (this chart emits Crossplane DatabaseInstance
 #    CRs): cloudsql.enabled=true. Omit HOST/DB_HOST. Not for a Cloud SQL
 #    instance you already created outside the chart.
+#
+# 5) Chart-managed Azure Database for PostgreSQL Flexible Server (this chart
+#    emits Crossplane FlexibleServer CRs): azuredb.enabled=true. Omit
+#    HOST/DB_HOST. Not for a Flexible Server you already created outside the
+#    chart.
 cloudnativePG:
   enabled: false
   # Fail helm install/upgrade unless postgresql.cnpg.io/v1 is registered.
@@ -437,4 +442,40 @@ cloudsql:
     diskSize: 20
     appCredentialsSecretName: ""
     connectionSecretName: ""
+
+# Chart-provisioned Azure Database for PostgreSQL Flexible Server via Crossplane
+# FlexibleServer CRs. Leave this block disabled if the database already exists
+# (Terraform, shared Postgres). Enable only when this chart should create the
+# server. Platform must install Crossplane + provider-azure-dbforpostgresql
+# (Windsor database.postgres.cloud.enabled on platform azure). Omit HOST and
+# PASSWD when enabled. See docs/distr/azuredb.md.
+azuredb:
+  enabled: false
+  requireCRD: true
+  keepOnDelete: false
+  # Default: <release-fullname>-pg (cluster-scoped FlexibleServer name, also the
+  # Azure server name, so it must be unique in Azure).
+  instanceName: ""
+  # Default: <instanceName>-app-credentials. It carries endpoint and port too.
+  appCredentialsSecretName: ""
+  # Required. Region of the cluster's delegated Postgres subnet.
+  location: ""
+  # Windsor admission fills in resourceGroupName, delegatedSubnetId,
+  # privateDnsZoneId, and, with database.postgres.cloud.encryption, the key.
+  skuName: B_Standard_B1ms
+  storageMb: 32768
+  version: "16"
+  # Optional availability zone ("1", "2", "3") and backup retention (7-35 days).
+  zone: ""
+  backupRetentionDays: 0
+  # Server admin login. Azure reserves admin, administrator, root, guest,
+  # public, azure_superuser, azure_pg_admin, and pg_*.
+  administratorLogin: copiaadmin
+  deletionPolicy: Delete
+  # Second FlexibleServer when conversion_manager_service.enabled (own SKU/size).
+  conversionManager:
+    instanceName: ""
+    skuName: B_Standard_B1ms
+    storageMb: 32768
+    appCredentialsSecretName: ""
 

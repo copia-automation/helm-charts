@@ -245,6 +245,8 @@ true
 true
 {{- else if eq "true" (include "copia.cloudsql.enabled" .) -}}
 true
+{{- else if eq "true" (include "copia.azuredb.enabled" .) -}}
+true
 {{- else if and .Values.azureSQL .Values.azureSQL.enabled -}}
 true
 {{- end -}}
@@ -613,6 +615,184 @@ true
 {{- if empty $region -}}
 {{- fail "cloudsql.region is required." -}}
 {{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return "true" when the chart should emit Azure Database for PostgreSQL
+Flexible Server CRs (Windsor database.postgres.cloud on platform azure, driver
+azuredb). Platform installs Crossplane + provider-azure-dbforpostgresql; the
+chart creates FlexibleServer, FlexibleServerDatabase, and AppRole. Apps read
+<instance>-app-credentials (endpoint, port, username, password) in the release
+namespace.
+
+Enable with azuredb.enabled=true. Alias: database.provider=azuredb.
+Mutually exclusive with cloudnativePG.enabled, rds.enabled, and cloudsql.enabled.
+*/}}
+{{- define "copia.azuredb.requested" -}}
+{{- $fromBlock := and .Values.azuredb .Values.azuredb.enabled -}}
+{{- $fromProvider := and .Values.database (eq (.Values.database.provider | default "") "azuredb") -}}
+{{- if or $fromBlock $fromProvider -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{- define "copia.azuredb.enabled" -}}
+{{- if eq "true" (include "copia.azuredb.requested" .) -}}
+{{- if eq "true" (include "copia.cnpg.enabled" .) -}}
+{{- fail "azuredb (Crossplane Azure Flexible Server) and cloudnativePG cannot both be enabled; pick one database path." -}}
+{{- end -}}
+{{- if eq "true" (include "copia.rds.requested" .) -}}
+{{- fail "azuredb (Crossplane Azure Flexible Server) and rds cannot both be enabled; pick one database path." -}}
+{{- end -}}
+{{- if eq "true" (include "copia.cloudsql.requested" .) -}}
+{{- fail "azuredb (Crossplane Azure Flexible Server) and cloudsql cannot both be enabled; pick one database path." -}}
+{{- end -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{- define "copia.azuredb.instanceName" -}}
+{{- if and .Values.azuredb .Values.azuredb.instanceName }}
+{{- .Values.azuredb.instanceName | trunc 63 | trimSuffix "-" }}
+{{- else }}
+{{- printf "%s-pg" (include "app.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+{{- end -}}
+
+{{- define "copia.azuredb.appRoleName" -}}
+{{- printf "%s-app" (include "copia.azuredb.instanceName" .) | trunc 63 | trimSuffix "-" }}
+{{- end -}}
+
+{{/*
+AppRole Secret. It carries endpoint and port as well as the login, so it also
+serves as the connection Secret: the FlexibleServer's own connection details
+are written to system-database by Windsor, outside the release namespace.
+*/}}
+{{- define "copia.azuredb.appCredentialsSecretName" -}}
+{{- if and .Values.azuredb .Values.azuredb.appCredentialsSecretName }}
+{{- .Values.azuredb.appCredentialsSecretName }}
+{{- else }}
+{{- printf "%s-app-credentials" (include "copia.azuredb.instanceName" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+{{- end -}}
+
+{{- define "copia.azuredb.conversionManager.enabled" -}}
+{{- if eq "true" (include "copia.azuredb.enabled" .) -}}
+{{- if and .Values.conversion_manager_service .Values.conversion_manager_service.enabled -}}
+true
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "copia.azuredb.conversionManager.instanceName" -}}
+{{- if and .Values.azuredb .Values.azuredb.conversionManager .Values.azuredb.conversionManager.instanceName }}
+{{- .Values.azuredb.conversionManager.instanceName | trunc 63 | trimSuffix "-" }}
+{{- else }}
+{{- printf "%s-cm-pg" (include "app.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+{{- end -}}
+
+{{- define "copia.azuredb.conversionManager.appRoleName" -}}
+{{- printf "%s-app" (include "copia.azuredb.conversionManager.instanceName" .) | trunc 63 | trimSuffix "-" }}
+{{- end -}}
+
+{{- define "copia.azuredb.conversionManager.appCredentialsSecretName" -}}
+{{- if and .Values.azuredb .Values.azuredb.conversionManager .Values.azuredb.conversionManager.appCredentialsSecretName }}
+{{- .Values.azuredb.conversionManager.appCredentialsSecretName }}
+{{- else }}
+{{- printf "%s-app-credentials" (include "copia.azuredb.conversionManager.instanceName" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+{{- end -}}
+
+{{- define "copia.azuredb.validate" -}}
+{{- if eq "true" (include "copia.azuredb.enabled" .) -}}
+{{- $host := "" -}}
+{{- if and .Values.copia .Values.copia.config .Values.copia.config.database .Values.copia.config.database.HOST -}}
+{{- $host = .Values.copia.config.database.HOST | toString -}}
+{{- end -}}
+{{- if and $host (ne (include "copia.cnpg.isPlaceholderHost" $host) "true") -}}
+{{- fail "azuredb database provider is enabled; omit copia.config.database.HOST (and PASSWD). Credentials come from the app-credentials Secret." -}}
+{{- end -}}
+{{- $cmHost := "" -}}
+{{- $cm := .Values.conversion_manager_service -}}
+{{- if and $cm $cm.configmap $cm.configmap.DB_HOST -}}
+{{- $cmHost = $cm.configmap.DB_HOST | toString -}}
+{{- end -}}
+{{- if and $cmHost (ne (include "copia.cnpg.isPlaceholderHost" $cmHost) "true") -}}
+{{- fail "azuredb database provider is enabled; omit conversion_manager_service.configmap.DB_HOST." -}}
+{{- end -}}
+{{- $location := "" -}}
+{{- if and .Values.azuredb .Values.azuredb.location -}}
+{{- $location = .Values.azuredb.location | toString -}}
+{{- end -}}
+{{- if empty $location -}}
+{{- fail "azuredb.location is required (the region of the cluster's delegated Postgres subnet)." -}}
+{{- end -}}
+{{- $login := "copiaadmin" -}}
+{{- if and .Values.azuredb .Values.azuredb.administratorLogin -}}
+{{- $login = .Values.azuredb.administratorLogin | toString -}}
+{{- end -}}
+{{- if or (has (lower $login) (list "azure_superuser" "azure_pg_admin" "admin" "administrator" "root" "guest" "public")) (hasPrefix "pg_" (lower $login)) -}}
+{{- fail (printf "azuredb.administratorLogin %q is reserved by Azure Database for PostgreSQL." $login) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Windsor AppRole database paths (Cloud SQL, Azure Flexible Server). Both give
+the pods an app-credentials Secret and a connection Secret in the release
+namespace, so the deployments wire them the same way.
+*/}}
+{{- define "copia.windsorDb.enabled" -}}
+{{- if or (eq "true" (include "copia.cloudsql.enabled" .)) (eq "true" (include "copia.azuredb.enabled" .)) -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{- define "copia.windsorDb.conversionManager.enabled" -}}
+{{- if or (eq "true" (include "copia.cloudsql.conversionManager.enabled" .)) (eq "true" (include "copia.azuredb.conversionManager.enabled" .)) -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{- define "copia.windsorDb.validate" -}}
+{{- if eq "true" (include "copia.azuredb.enabled" .) -}}
+{{- include "copia.azuredb.validate" . -}}
+{{- else -}}
+{{- include "copia.cloudsql.validate" . -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "copia.windsorDb.connectionSecretName" -}}
+{{- if eq "true" (include "copia.azuredb.enabled" .) -}}
+{{- include "copia.azuredb.appCredentialsSecretName" . -}}
+{{- else -}}
+{{- include "copia.cloudsql.connectionSecretName" . -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "copia.windsorDb.appCredentialsSecretName" -}}
+{{- if eq "true" (include "copia.azuredb.enabled" .) -}}
+{{- include "copia.azuredb.appCredentialsSecretName" . -}}
+{{- else -}}
+{{- include "copia.cloudsql.appCredentialsSecretName" . -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "copia.windsorDb.conversionManager.connectionSecretName" -}}
+{{- if eq "true" (include "copia.azuredb.enabled" .) -}}
+{{- include "copia.azuredb.conversionManager.appCredentialsSecretName" . -}}
+{{- else -}}
+{{- include "copia.cloudsql.conversionManager.connectionSecretName" . -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "copia.windsorDb.conversionManager.appCredentialsSecretName" -}}
+{{- if eq "true" (include "copia.azuredb.enabled" .) -}}
+{{- include "copia.azuredb.conversionManager.appCredentialsSecretName" . -}}
+{{- else -}}
+{{- include "copia.cloudsql.conversionManager.appCredentialsSecretName" . -}}
 {{- end -}}
 {{- end -}}
 

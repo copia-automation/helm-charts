@@ -1,0 +1,282 @@
+suite: Test Azure Flexible Server
+templates:
+  - azuredb-instance.yaml
+tests:
+  - it: renders nothing when disabled
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: fails when enabled without the CRD
+    set:
+      azuredb.enabled: true
+      azuredb.location: southcentralus
+    asserts:
+      - failedTemplate:
+          errorPattern: "dbforpostgresql.azure.upbound.io/v1beta1"
+  - it: fails when the Windsor AppRole CRD is missing
+    capabilities:
+      apiVersions:
+        - dbforpostgresql.azure.upbound.io/v1beta1
+    set:
+      azuredb.enabled: true
+      azuredb.location: southcentralus
+    asserts:
+      - failedTemplate:
+          errorPattern: "database.windsorcli.dev/v1alpha1"
+  - it: fails when enabled with an external database HOST
+    capabilities:
+      apiVersions:
+        - dbforpostgresql.azure.upbound.io/v1beta1
+        - database.windsorcli.dev/v1alpha1
+    set:
+      azuredb.enabled: true
+      azuredb.location: southcentralus
+      copia.config.database.HOST: postgres.example.com:5432
+    asserts:
+      - failedTemplate:
+          errorPattern: "omit copia.config.database.HOST"
+  - it: fails when location is missing
+    capabilities:
+      apiVersions:
+        - dbforpostgresql.azure.upbound.io/v1beta1
+        - database.windsorcli.dev/v1alpha1
+    set:
+      database.provider: azuredb
+    asserts:
+      - failedTemplate:
+          errorPattern: "azuredb.location is required"
+  - it: fails on an administrator login Azure reserves
+    capabilities:
+      apiVersions:
+        - dbforpostgresql.azure.upbound.io/v1beta1
+        - database.windsorcli.dev/v1alpha1
+    set:
+      azuredb.enabled: true
+      azuredb.location: southcentralus
+      azuredb.administratorLogin: admin
+    asserts:
+      - failedTemplate:
+          errorPattern: "reserved by Azure"
+  - it: fails when both azuredb and cloudnativePG are enabled
+    capabilities:
+      apiVersions:
+        - dbforpostgresql.azure.upbound.io/v1beta1
+        - database.windsorcli.dev/v1alpha1
+        - postgresql.cnpg.io/v1
+    set:
+      azuredb.enabled: true
+      azuredb.location: southcentralus
+      cloudnativePG.enabled: true
+      copia.config.database.PASSWD: s3cret
+    asserts:
+      - failedTemplate:
+          errorPattern: "cannot both be enabled"
+  - it: fails when both azuredb and cloudsql are enabled
+    capabilities:
+      apiVersions:
+        - dbforpostgresql.azure.upbound.io/v1beta1
+        - database.windsorcli.dev/v1alpha1
+        - sql.gcp.upbound.io/v1beta2
+    set:
+      azuredb.enabled: true
+      azuredb.location: southcentralus
+      cloudsql.enabled: true
+      cloudsql.region: us-central1
+    asserts:
+      - failedTemplate:
+          errorPattern: "cannot both be enabled"
+  - it: leaves platform-injected fields to Windsor admission
+    capabilities:
+      apiVersions:
+        - dbforpostgresql.azure.upbound.io/v1beta1
+        - database.windsorcli.dev/v1alpha1
+    set:
+      azuredb.enabled: true
+      azuredb.location: southcentralus
+    asserts:
+      - documentSelector:
+          path: kind
+          value: FlexibleServer
+        notExists:
+          path: spec.forProvider.resourceGroupName
+      - documentSelector:
+          path: kind
+          value: FlexibleServer
+        notExists:
+          path: spec.forProvider.delegatedSubnetId
+      - documentSelector:
+          path: kind
+          value: FlexibleServer
+        notExists:
+          path: spec.forProvider.privateDnsZoneId
+      - documentSelector:
+          path: kind
+          value: FlexibleServer
+        notExists:
+          path: spec.forProvider.customerManagedKey
+  - it: renders FlexibleServer, FlexibleServerDatabase and AppRole with overrides
+    capabilities:
+      apiVersions:
+        - dbforpostgresql.azure.upbound.io/v1beta1
+        - database.windsorcli.dev/v1alpha1
+    set:
+      azuredb.enabled: true
+      azuredb.instanceName: copia-poc-pg
+      azuredb.location: southcentralus
+      azuredb.skuName: GP_Standard_D2s_v3
+      azuredb.storageMb: 65536
+      azuredb.zone: "1"
+      azuredb.backupRetentionDays: 14
+    asserts:
+      - hasDocuments:
+          count: 3
+      - documentSelector:
+          path: kind
+          value: FlexibleServer
+        equal:
+          path: metadata.name
+          value: copia-poc-pg
+      - documentSelector:
+          path: kind
+          value: FlexibleServer
+        equal:
+          path: spec.forProvider.location
+          value: southcentralus
+      - documentSelector:
+          path: kind
+          value: FlexibleServer
+        equal:
+          path: spec.forProvider.skuName
+          value: GP_Standard_D2s_v3
+      - documentSelector:
+          path: kind
+          value: FlexibleServer
+        equal:
+          path: spec.forProvider.storageMb
+          value: 65536
+      - documentSelector:
+          path: kind
+          value: FlexibleServer
+        equal:
+          path: spec.forProvider.zone
+          value: "1"
+      - documentSelector:
+          path: kind
+          value: FlexibleServer
+        equal:
+          path: spec.forProvider.backupRetentionDays
+          value: 14
+      - documentSelector:
+          path: kind
+          value: FlexibleServer
+        equal:
+          path: spec.forProvider.version
+          value: "16"
+      - documentSelector:
+          path: kind
+          value: FlexibleServer
+        equal:
+          path: spec.forProvider.publicNetworkAccessEnabled
+          value: false
+      - documentSelector:
+          path: kind
+          value: FlexibleServer
+        equal:
+          path: spec.forProvider.administratorPasswordSecretRef
+          value:
+            name: copia-poc-pg-admin-credentials
+            namespace: system-database
+            key: password
+      - documentSelector:
+          path: kind
+          value: FlexibleServer
+        equal:
+          path: spec.forProvider.autoGeneratePassword
+          value: true
+      - documentSelector:
+          path: kind
+          value: FlexibleServerDatabase
+        equal:
+          path: metadata.name
+          value: copia-poc-pg-db
+      - documentSelector:
+          path: kind
+          value: FlexibleServerDatabase
+        equal:
+          path: metadata.annotations["crossplane.io/external-name"]
+          value: copia
+      - documentSelector:
+          path: kind
+          value: FlexibleServerDatabase
+        equal:
+          path: spec.forProvider.serverIdRef.name
+          value: copia-poc-pg
+      - documentSelector:
+          path: kind
+          value: FlexibleServerDatabase
+        equal:
+          path: spec.deletionPolicy
+          value: Orphan
+      - documentSelector:
+          path: kind
+          value: AppRole
+        equal:
+          path: spec
+          value:
+            instanceName: copia-poc-pg
+            databaseName: copia
+            secretName: copia-poc-pg-app-credentials
+  - it: renders a second server set for conversion-manager with own sizing
+    capabilities:
+      apiVersions:
+        - dbforpostgresql.azure.upbound.io/v1beta1
+        - database.windsorcli.dev/v1alpha1
+    set:
+      database.provider: azuredb
+      conversion_manager_service.enabled: true
+      azuredb.location: southcentralus
+      azuredb.conversionManager.skuName: B_Standard_B2s
+    asserts:
+      - hasDocuments:
+          count: 6
+      - documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-copia-cm-pg
+        equal:
+          path: spec.forProvider.skuName
+          value: B_Standard_B2s
+      - documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-copia-cm-pg-db
+        equal:
+          path: metadata.annotations["crossplane.io/external-name"]
+          value: conversion_manager
+      - documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-copia-cm-pg-app
+        equal:
+          path: spec.secretName
+          value: RELEASE-NAME-copia-cm-pg-app-credentials
+  - it: keeps the resources on uninstall when keepOnDelete is set
+    capabilities:
+      apiVersions:
+        - dbforpostgresql.azure.upbound.io/v1beta1
+        - database.windsorcli.dev/v1alpha1
+    set:
+      azuredb.enabled: true
+      azuredb.location: southcentralus
+      azuredb.keepOnDelete: true
+      azuredb.deletionPolicy: Orphan
+    asserts:
+      - documentSelector:
+          path: kind
+          value: FlexibleServer
+        equal:
+          path: metadata.annotations["helm.sh/resource-policy"]
+          value: keep
+      - documentSelector:
+          path: kind
+          value: FlexibleServer
+        equal:
+          path: spec.deletionPolicy
+          value: Orphan
