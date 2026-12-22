@@ -124,10 +124,30 @@ protection field, so set `azuredb.deletionPolicy: Orphan` and
 
 ## Smoke test
 
+`values.base.yaml` keeps the `__DISTR_REGISTRY__` image placeholders that Distr
+fills in, so a direct Helm install must set real repositories and a pull Secret.
+Replace the `<registry>`, `<registry-user>`, and `<registry-password>`
+placeholders with your own values:
+
+```bash
+kubectl create namespace crossplane-poc
+kubectl create secret docker-registry copia-registry -n crossplane-poc \
+  --docker-server=<registry> \
+  --docker-username=<registry-user> \
+  --docker-password=<registry-password>
+```
+
+Then install. Clearing `copia.config.conversion_manager.MANAGEMENT_TOKEN` lets
+Copia and Conversion Manager share the chart-generated token:
+
 ```bash
 helm upgrade --install copia-poc ./charts/copia -n crossplane-poc --create-namespace \
   --timeout 60m \
   --values charts/copia/distr/values.base.yaml \
+  --set image.repository=<registry>/copia-web-app-selfhosted-releases \
+  --set 'imagePullSecrets[0].name=copia-registry' \
+  --set conversion_manager_service.deployment.image.repository=<registry>/conversion-manager \
+  --set 'conversion_manager_service.deployment.imagePullSecrets[0].name=copia-registry' \
   --set azuredb.enabled=true \
   --set azuredb.location=eastus \
   --set azuredb.skuName=GP_Standard_D2s_v3 \
@@ -136,6 +156,7 @@ helm upgrade --install copia-poc ./charts/copia -n crossplane-poc --create-names
   --set conversion_manager_service.configmap.DB_HOST= \
   --set chartGeneratedSecrets.enabled=true \
   --set chartGeneratedSecrets.conversionManager.enabled=true \
+  --set copia.config.conversion_manager.MANAGEMENT_TOKEN= \
   --set adminUser.create=true \
   --set adminUser.password='test-admin-password' \
   --set copia.config.database.HOST= \
@@ -155,6 +176,14 @@ kubectl logs -n crossplane-poc -l app.kubernetes.io/name=copia -c copia-wait-db
 
 ```bash
 helm uninstall copia-poc -n crossplane-poc
-kubectl delete flexibleserver.dbforpostgresql.azure.upbound.io \
-  -l copia.io/helm-release=copia-poc
+```
+
+With the default `deletionPolicy: Delete`, the uninstall removes the
+`FlexibleServer` objects. `FlexibleServer` is cluster-scoped, so do not delete by
+the `copia.io/helm-release` label: another namespace can use the same release
+name. If a server is left behind, delete it by the name this install recorded:
+
+```bash
+kubectl get flexibleserver.dbforpostgresql.azure.upbound.io
+kubectl delete flexibleserver.dbforpostgresql.azure.upbound.io <server-name>
 ```
