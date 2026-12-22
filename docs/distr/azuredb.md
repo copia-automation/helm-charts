@@ -59,7 +59,7 @@ adminUser:
   create: true
   username: admin
   email: admin@example.com
-  password: "test-admin-password"
+  password: 'test-admin-password'
 copia:
   config:
     database:
