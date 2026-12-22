@@ -34,6 +34,7 @@
 {{- $cnpg := eq "true" (include "copia.cnpg.enabled" .) }}
 {{- $rds := eq "true" (include "copia.rds.enabled" .) }}
 {{- $cloudsql := eq "true" (include "copia.cloudsql.enabled" .) }}
+{{- $azuredb := eq "true" (include "copia.azuredb.enabled" .) }}
 {{- if $cnpg }}
 - customResourceDefinition:
     checkName: CloudNativePG Cluster CRD
@@ -61,6 +62,23 @@
           message: Cloud SQL CRDs are not installed. Install provider-gcp-sql first.
       - pass:
           message: Crossplane GCP Cloud SQL DatabaseInstance CRD is installed
+- customResourceDefinition:
+    checkName: Windsor PostgreSQL AppRole CRD
+    customResourceDefinitionName: approles.database.windsorcli.dev
+    outcomes:
+      - fail:
+          message: AppRole CRD is not installed. Enable Windsor cloud Postgres first.
+      - pass:
+          message: Windsor PostgreSQL AppRole CRD is installed
+{{- else if $azuredb }}
+- customResourceDefinition:
+    checkName: Crossplane Azure PostgreSQL FlexibleServer CRD
+    customResourceDefinitionName: flexibleservers.dbforpostgresql.azure.upbound.io
+    outcomes:
+      - fail:
+          message: Azure Flexible Server CRDs are not installed. Enable database.postgres.cloud on the Windsor context first.
+      - pass:
+          message: Crossplane Azure PostgreSQL FlexibleServer CRD is installed
 - customResourceDefinition:
     checkName: Windsor PostgreSQL AppRole CRD
     customResourceDefinitionName: approles.database.windsorcli.dev

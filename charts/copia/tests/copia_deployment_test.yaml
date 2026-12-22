@@ -127,6 +127,25 @@ tests:
       - equal:
           path: spec.template.spec.volumes[3].secret.secretName
           value: RELEASE-NAME-copia-pg-app-credentials
+  - it: waits on app-credentials for Azure Flexible Server before starting
+    set:
+      azuredb.enabled: true
+      azuredb.location: southcentralus
+      copia.config.database.SSL_MODE: require
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: copia-wait-db
+      - matchRegex:
+          path: spec.template.spec.initContainers[0].args[0]
+          pattern: app-credentials
+      # The AppRole Secret carries endpoint and port, so it is also the connection Secret.
+      - equal:
+          path: spec.template.spec.volumes[2].secret.secretName
+          value: RELEASE-NAME-copia-pg-app-credentials
+      - equal:
+          path: spec.template.spec.volumes[3].secret.secretName
+          value: RELEASE-NAME-copia-pg-app-credentials
   - it: mounts both generated secrets when conversion-manager tokens follow Gitea generation
     set:
       copia.config.APP_NAME: Copia

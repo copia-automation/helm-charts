@@ -509,12 +509,12 @@
     "database": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Deprecated alias. Prefer rds.enabled for AWS RDS or cloudsql.enabled for GCP Cloud SQL. Empty means a customer-provided HOST.",
+      "description": "Deprecated alias. Prefer rds.enabled for AWS RDS, cloudsql.enabled for GCP Cloud SQL, or azuredb.enabled for Azure Flexible Server. Empty means a customer-provided HOST.",
       "properties": {
         "provider": {
           "type": "string",
-          "enum": ["", "rds", "crossplane", "cloudsql"],
-          "description": "Deprecated. \"rds\" or \"crossplane\" is the same as rds.enabled=true. \"cloudsql\" is the same as cloudsql.enabled=true."
+          "enum": ["", "rds", "crossplane", "cloudsql", "azuredb"],
+          "description": "Deprecated. \"rds\" or \"crossplane\" is the same as rds.enabled=true. \"cloudsql\" is the same as cloudsql.enabled=true. \"azuredb\" is the same as azuredb.enabled=true."
         }
       }
     },
@@ -613,6 +613,42 @@
             "diskSize": { "type": "integer", "minimum": 10 },
             "appCredentialsSecretName": { "type": "string" },
             "connectionSecretName": { "type": "string" }
+          }
+        }
+      }
+    },
+    "azuredb": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Chart-provisioned Azure Database for PostgreSQL Flexible Server only. Leave disabled if the database already exists.",
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "requireCRD": { "type": "boolean" },
+        "keepOnDelete": { "type": "boolean" },
+        "instanceName": { "type": "string" },
+        "appCredentialsSecretName": { "type": "string" },
+        "location": { "type": "string" },
+        "skuName": { "type": "string" },
+        "storageMb": { "type": "integer", "minimum": 32768 },
+        "version": { "type": "string" },
+        "zone": { "type": "string", "enum": ["", "1", "2", "3"] },
+        "backupRetentionDays": {
+          "type": "integer",
+          "description": "0 leaves the Azure default; otherwise 7-35 days.",
+          "anyOf": [{ "const": 0 }, { "minimum": 7, "maximum": 35 }]
+        },
+        "administratorLogin": { "type": "string" },
+        "deletionPolicy": { "type": "string", "enum": ["Delete", "Orphan"] },
+        "conversionManager": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Second Flexible Server for conversion-manager (own SKU/size).",
+          "properties": {
+            "instanceName": { "type": "string" },
+            "skuName": { "type": "string" },
+            "storageMb": { "type": "integer", "minimum": 32768 },
+            "appCredentialsSecretName": { "type": "string" }
           }
         }
       }

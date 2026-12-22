@@ -53,6 +53,11 @@ Copia needs PostgreSQL. Supported layouts:
   `DatabaseInstance` CRs. Omit `HOST` / `PASSWD` and set `cloudsql.enabled: true`.
   If Cloud SQL already exists, use **Existing Postgres** instead. See
   [Cloud SQL Config](./cloudsql.md).
+- **Chart-provisioned Azure Database for PostgreSQL**: only when this chart
+  should create the Flexible Server. Platform installs Crossplane; the chart
+  emits `FlexibleServer` CRs. Omit `HOST` / `PASSWD` and set
+  `azuredb.enabled: true`. If the server already exists, use **Existing
+  Postgres** instead. See [Azure DB Config](./azuredb.md).
 
 Do not use `CORE_ADDONS__DATABASE__*` with Core `v0.7.0`.
 

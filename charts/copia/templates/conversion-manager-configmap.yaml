@@ -1,10 +1,10 @@
 {{- if and .Values.conversion_manager_service.configmap (eq .Values.conversion_manager_service.enabled true)}}
 {{- $rdsCmOn := eq "true" (include "copia.rds.conversionManager.enabled" .) }}
-{{- $cloudsqlCmOn := eq "true" (include "copia.cloudsql.conversionManager.enabled" .) }}
+{{- $windsorDbCmOn := eq "true" (include "copia.windsorDb.conversionManager.enabled" .) }}
 {{- if $rdsCmOn }}
 {{- $_ := include "copia.rds.validate" . }}
-{{- else if $cloudsqlCmOn }}
-{{- $_ := include "copia.cloudsql.validate" . }}
+{{- else if $windsorDbCmOn }}
+{{- $_ := include "copia.windsorDb.validate" . }}
 {{- end }}
 {{- $cm := fromJson (include "copia.conversionManager.renderedConfig" .) }}
 {{- if eq "true" (include "copia.tls.pod" .) }}
@@ -17,7 +17,7 @@
   {{- $_ := set $cm "DB_HOST" (include "copia.database.hostPort" .) }}
   {{- $_ := set $cm "DB_USER" (include "copia.cnpg.conversionManager.user" .) }}
   {{- $_ := set $cm "DB_NAME" (include "copia.cnpg.conversionManager.database" .) }}
-{{- else if or $rdsCmOn $cloudsqlCmOn }}
+{{- else if or $rdsCmOn $windsorDbCmOn }}
   {{- /* DB_HOST / DB_USER / DB_PASSWORD come from connection + app-credentials at runtime. */ -}}
   {{- $_ := unset $cm "DB_HOST" }}
   {{- $_ := unset $cm "DB_USER" }}

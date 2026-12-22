@@ -58,12 +58,12 @@ spec:
       {{- $autoGen := and (hasKey .Values.copia "config") $secretsOn }}
       {{- $cnpgOn := eq "true" (include "copia.cnpg.enabled" .) }}
       {{- $rdsOn := eq "true" (include "copia.rds.enabled" .) }}
-      {{- $cloudsqlOn := eq "true" (include "copia.cloudsql.enabled" .) }}
-      {{- $renderIni := or $autoGen $rdsOn $cloudsqlOn }}
-      {{- $waitPg := and .Values.copia.config (or .Values.deployment.preflight $cnpgOn $rdsOn $cloudsqlOn) }}
+      {{- $windsorDbOn := eq "true" (include "copia.windsorDb.enabled" .) }}
+      {{- $renderIni := or $autoGen $rdsOn $windsorDbOn }}
+      {{- $waitPg := and .Values.copia.config (or .Values.deployment.preflight $cnpgOn $rdsOn $windsorDbOn) }}
       {{- if or $waitPg $renderIni }}
       initContainers:
-        {{- if and $waitPg (not $rdsOn) (not $cloudsqlOn) }}
+        {{- if and $waitPg (not $rdsOn) (not $windsorDbOn) }}
         {{- $sslMode := "prefer" }}
         {{- if and .Values.copia.config.database .Values.copia.config.database.SSL_MODE }}
         {{- $sslMode = .Values.copia.config.database.SSL_MODE }}
@@ -78,7 +78,7 @@ spec:
           "sslMode" $sslMode
         ) | nindent 8 }}
         {{- end }}
-        {{- if or $rdsOn $cloudsqlOn }}
+        {{- if or $rdsOn $windsorDbOn }}
         {{- $sslMode := "require" }}
         {{- if and .Values.copia.config .Values.copia.config.database .Values.copia.config.database.SSL_MODE }}
         {{- $sslMode = .Values.copia.config.database.SSL_MODE }}
@@ -169,7 +169,7 @@ spec:
             - name: conversion-manager-secrets
               mountPath: /tmp/cm-secrets
             {{- end }}
-            {{- if or $rdsOn $cloudsqlOn }}
+            {{- if or $rdsOn $windsorDbOn }}
             - name: db-connection
               mountPath: /tmp/db-connection
               readOnly: true
@@ -300,13 +300,13 @@ spec:
       volumes:
         {{- if (hasKey .Values.copia "config") }}
         - name: config
-          {{- if or $secretsOn $rdsOn $cloudsqlOn }}
+          {{- if or $secretsOn $rdsOn $windsorDbOn }}
           emptyDir: {}
           {{- else }}
           secret:
             secretName: {{ include "app.fullname" . }}-ini
           {{- end }}
-        {{- if or $secretsOn $rdsOn $cloudsqlOn }}
+        {{- if or $secretsOn $rdsOn $windsorDbOn }}
         - name: app-ini-template
           secret:
             secretName: {{ include "app.fullname" . }}-ini
@@ -328,13 +328,13 @@ spec:
         - name: app-credentials
           secret:
             secretName: {{ include "copia.rds.appCredentialsSecretName" . }}
-        {{- else if $cloudsqlOn }}
+        {{- else if $windsorDbOn }}
         - name: db-connection
           secret:
-            secretName: {{ include "copia.cloudsql.connectionSecretName" . }}
+            secretName: {{ include "copia.windsorDb.connectionSecretName" . }}
         - name: app-credentials
           secret:
-            secretName: {{ include "copia.cloudsql.appCredentialsSecretName" . }}
+            secretName: {{ include "copia.windsorDb.appCredentialsSecretName" . }}
         {{- end }}
         {{- end }}
         {{- if .Values.extraVolumes }}

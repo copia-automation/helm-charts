@@ -136,6 +136,21 @@ tests:
       - equal:
           path: data.DB_NAME
           value: "conversion_manager"
+  - it: Azure Flexible Server path omits DB_HOST and DB_USER when CM is enabled
+    set:
+      conversion_manager_service.enabled: true
+      azuredb.enabled: true
+      azuredb.location: southcentralus
+      conversion_manager_service.configmap.DB_USER: postgres
+      conversion_manager_service.configmap.DB_NAME: conversion_manager
+    asserts:
+      - notExists:
+          path: data.DB_HOST
+      - notExists:
+          path: data.DB_USER
+      - equal:
+          path: data.DB_NAME
+          value: "conversion_manager"
   - it: fails when Cloud SQL CM is enabled with an external DB_HOST
     set:
       conversion_manager_service.enabled: true
