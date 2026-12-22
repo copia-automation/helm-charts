@@ -174,16 +174,21 @@ kubectl logs -n crossplane-poc -l app.kubernetes.io/name=copia -c copia-wait-db
 
 ## Cleanup
 
+Before uninstalling, record this install's server names. They are
+`azuredb.instanceName` (default `<release-fullname>-pg`) and
+`azuredb.conversionManager.instanceName` (default `<release-fullname>-cm-pg`):
+
 ```bash
+helm get manifest copia-poc -n crossplane-poc | grep -A2 'kind: FlexibleServer$'
 helm uninstall copia-poc -n crossplane-poc
 ```
 
 With the default `deletionPolicy: Delete`, the uninstall removes the
 `FlexibleServer` objects. `FlexibleServer` is cluster-scoped, so do not delete by
-the `copia.io/helm-release` label: another namespace can use the same release
-name. If a server is left behind, delete it by the name this install recorded:
+the `copia.io/helm-release` label or pick names from a cluster-wide listing:
+another namespace can use the same release name. If a server is left behind,
+delete it by a name recorded above:
 
 ```bash
-kubectl get flexibleserver.dbforpostgresql.azure.upbound.io
 kubectl delete flexibleserver.dbforpostgresql.azure.upbound.io <server-name>
 ```
