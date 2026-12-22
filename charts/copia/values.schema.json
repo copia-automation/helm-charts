@@ -633,7 +633,11 @@
         "storageMb": { "type": "integer", "minimum": 32768 },
         "version": { "type": "string" },
         "zone": { "type": "string", "enum": ["", "1", "2", "3"] },
-        "backupRetentionDays": { "type": "integer", "minimum": 0, "maximum": 35 },
+        "backupRetentionDays": {
+          "type": "integer",
+          "description": "0 leaves the Azure default; otherwise 7-35 days.",
+          "anyOf": [{ "const": 0 }, { "minimum": 7, "maximum": 35 }]
+        },
         "administratorLogin": { "type": "string" },
         "deletionPolicy": { "type": "string", "enum": ["Delete", "Orphan"] },
         "conversionManager": {

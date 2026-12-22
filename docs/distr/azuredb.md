@@ -45,9 +45,10 @@ azuredb:
   location: eastus
   skuName: GP_Standard_D2s_v3
   storageMb: 65536
-  # Optional second Flexible Server sizing when conversion-manager is enabled:
+  # Second Flexible Server when conversion-manager is enabled. Its sizing does
+  # not follow skuName/storageMb above, so set it too:
   conversionManager:
-    skuName: B_Standard_B1ms
+    skuName: GP_Standard_D2s_v3
     storageMb: 32768
 conversion_manager_service:
   enabled: true
@@ -65,6 +66,17 @@ copia:
       SSL_MODE: require
       # omit HOST and PASSWD
 ```
+
+The chart defaults are small (`B_Standard_B1ms`, 32 GiB, Postgres 16). Some
+subscriptions refuse Burstable SKUs, and the `FlexibleServer` then fails to
+reconcile with `SkuNotAvailable`. Pick a SKU your subscription allows in your
+region, for example General Purpose `GP_Standard_D2s_v3`. To list them, run
+`az postgres flexible-server list-skus --location <location>`.
+
+`azuredb.conversionManager.skuName` and `azuredb.conversionManager.storageMb`
+are separate values with their own defaults (`B_Standard_B1ms`, 32 GiB). They
+do not inherit `azuredb.skuName` / `azuredb.storageMb`. When you override the
+Copia server's SKU and enable conversion-manager, set them too.
 
 Do **not** enable `cloudnativePG`, `rds`, or `cloudsql` at the same time.
 
@@ -118,6 +130,8 @@ helm upgrade --install copia-poc ./charts/copia -n crossplane-poc --create-names
   --values charts/copia/distr/values.base.yaml \
   --set azuredb.enabled=true \
   --set azuredb.location=eastus \
+  --set azuredb.skuName=GP_Standard_D2s_v3 \
+  --set azuredb.conversionManager.skuName=GP_Standard_D2s_v3 \
   --set conversion_manager_service.enabled=true \
   --set conversion_manager_service.configmap.DB_HOST= \
   --set chartGeneratedSecrets.enabled=true \
